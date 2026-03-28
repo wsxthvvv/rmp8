@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "1043589552203",
+    "project_id": "prakt7rpm",
+    "storage_bucket": "prakt7rpm.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:1043589552203:android:3663ede28b58ba6a5f15ce",
+        "android_client_info": {
+          "package_name": "com.prakt8.prakt8_shop"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyADfZ93jzu8U_OwLNpeb8CGkXQGULC4BnA"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

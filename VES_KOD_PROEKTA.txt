@@ -1,0 +1,1218 @@
+================================================================================
+prakt8_shop — дамп lib/*.dart (комментарии в коде удалены)
+Обновлено: 2026-03-28. API keys в блоке firebase_options заменены на <...> для безопасности.
+================================================================================
+
+
+--------------------------------------------------------------------------------
+ФАЙЛ: lib/firebase_options.dart
+--------------------------------------------------------------------------------
+
+import 'package:firebase_core/firebase_core.dart' show FirebaseOptions;
+import 'package:flutter/foundation.dart'
+    show defaultTargetPlatform, kIsWeb, TargetPlatform;
+
+class DefaultFirebaseOptions {
+  static FirebaseOptions get currentPlatform {
+    if (kIsWeb) {
+      return web;
+    }
+    switch (defaultTargetPlatform) {
+      case TargetPlatform.android:
+        return android;
+      case TargetPlatform.iOS:
+        return ios;
+      case TargetPlatform.macOS:
+        return macos;
+      case TargetPlatform.windows:
+        return windows;
+      case TargetPlatform.linux:
+        return linux;
+      default:
+        throw UnsupportedError(
+          'Нет конфигурации Firebase для этой платформы. Запустите: flutterfire configure',
+        );
+    }
+  }
+
+  static const FirebaseOptions web = FirebaseOptions(
+    apiKey: '<WEB_API_KEY>',
+    appId: '1:1043589552203:web:efb0b0b8c085a46d5f15ce',
+    messagingSenderId: '1043589552203',
+    projectId: 'prakt7rpm',
+    authDomain: 'prakt7rpm.firebaseapp.com',
+    storageBucket: 'prakt7rpm.firebasestorage.app',
+    measurementId: 'G-S8R7N5GCCF',
+  );
+
+  static const FirebaseOptions android = FirebaseOptions(
+    apiKey: '<ANDROID_API_KEY>',
+    appId: '1:1043589552203:android:3663ede28b58ba6a5f15ce',
+    messagingSenderId: '1043589552203',
+    projectId: 'prakt7rpm',
+    storageBucket: 'prakt7rpm.firebasestorage.app',
+  );
+
+  static const FirebaseOptions ios = FirebaseOptions(
+    apiKey: '<IOS_API_KEY>',
+    appId: '1:1043589552203:ios:6e0cb2157902954d5f15ce',
+    messagingSenderId: '1043589552203',
+    projectId: 'prakt7rpm',
+    storageBucket: 'prakt7rpm.firebasestorage.app',
+    iosBundleId: 'com.prakt8.prakt8Shop',
+  );
+
+  static const FirebaseOptions macos = FirebaseOptions(
+    apiKey: '<IOS_API_KEY>',
+    appId: '1:1043589552203:ios:6e0cb2157902954d5f15ce',
+    messagingSenderId: '1043589552203',
+    projectId: 'prakt7rpm',
+    storageBucket: 'prakt7rpm.firebasestorage.app',
+    iosBundleId: 'com.prakt8.prakt8Shop',
+  );
+
+  static const FirebaseOptions windows = FirebaseOptions(
+    apiKey: '<WEB_API_KEY>',
+    appId: '1:1043589552203:web:c0eaf88e97a745f15f15ce',
+    messagingSenderId: '1043589552203',
+    projectId: 'prakt7rpm',
+    authDomain: 'prakt7rpm.firebaseapp.com',
+    storageBucket: 'prakt7rpm.firebasestorage.app',
+    measurementId: 'G-FGNTCC6P8D',
+  );
+
+  static const FirebaseOptions linux = FirebaseOptions(
+    apiKey: 'AIzaSyPlaceholderReplaceWithFlutterFireConfigure',
+    appId: '1:000000000000:web:0000000000000000000000',
+    messagingSenderId: '000000000000',
+    projectId: 'prakt8-shop-placeholder',
+    storageBucket: 'prakt8-shop-placeholder.appspot.com',
+  );
+}
+
+--------------------------------------------------------------------------------
+ФАЙЛ: lib/main.dart
+--------------------------------------------------------------------------------
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'package:flutter/material.dart';
+import 'package:prakt8_shop/firebase_options.dart';
+import 'package:prakt8_shop/screens/auth_screen.dart';
+import 'package:prakt8_shop/screens/home_shell.dart';
+import 'package:prakt8_shop/services/shop_repository.dart';
+
+const Color _kDarkLavender = Color(0xFF5D4E75);
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  runApp(const Prakt8ShopApp());
+}
+
+class Prakt8ShopApp extends StatelessWidget {
+  const Prakt8ShopApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final repo = ShopRepository();
+    return MaterialApp(
+      title: 'Практика 8 — магазин',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(
+          seedColor: _kDarkLavender,
+          brightness: Brightness.light,
+        ),
+        appBarTheme: const AppBarTheme(
+          backgroundColor: _kDarkLavender,
+          foregroundColor: Color(0xFFF5F0FA),
+          elevation: 0,
+        ),
+        navigationBarTheme: NavigationBarThemeData(
+          indicatorColor: const Color(0xFFE8E0F2),
+          labelTextStyle: WidgetStateProperty.resolveWith((states) {
+            if (states.contains(WidgetState.selected)) {
+              return const TextStyle(
+                color: _kDarkLavender,
+                fontWeight: FontWeight.w600,
+              );
+            }
+            return const TextStyle(color: Color(0xFF6B5E7D));
+          }),
+        ),
+        useMaterial3: true,
+      ),
+      home: StreamBuilder<User?>(
+        stream: FirebaseAuth.instance.authStateChanges(),
+        builder: (context, snap) {
+          if (snap.connectionState == ConnectionState.waiting) {
+            return const Scaffold(
+              body: Center(child: CircularProgressIndicator()),
+            );
+          }
+          if (snap.hasData) {
+            return HomeShell(repository: repo);
+          }
+          return const AuthScreen();
+        },
+      ),
+    );
+  }
+}
+
+
+--------------------------------------------------------------------------------
+ФАЙЛ: lib/models/cart_item.dart
+--------------------------------------------------------------------------------
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class CartItem {
+  CartItem({
+    required this.productId,
+    required this.name,
+    required this.price,
+    required this.quantity,
+  });
+
+  final String productId;
+  final String name;
+  final double price;
+  final int quantity;
+
+  double get lineTotal => price * quantity;
+
+  factory CartItem.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? {};
+    return CartItem(
+      productId: data['productId'] as String? ?? doc.id,
+      name: data['name'] as String? ?? '',
+      price: (data['price'] as num?)?.toDouble() ?? 0,
+      quantity: (data['quantity'] as num?)?.toInt() ?? 0,
+    );
+  }
+}
+
+
+--------------------------------------------------------------------------------
+ФАЙЛ: lib/models/note.dart
+--------------------------------------------------------------------------------
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class Note {
+  Note({
+    required this.id,
+    required this.title,
+    required this.text,
+    this.createdAt,
+  });
+
+  final String id;
+  final String title;
+  final String text;
+  final DateTime? createdAt;
+
+  factory Note.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? {};
+    final ts = data['createdAt'];
+    DateTime? at;
+    if (ts is Timestamp) {
+      at = ts.toDate();
+    }
+    return Note(
+      id: doc.id,
+      title: data['title'] as String? ?? '',
+      text: data['text'] as String? ?? '',
+      createdAt: at,
+    );
+  }
+}
+
+
+--------------------------------------------------------------------------------
+ФАЙЛ: lib/models/product.dart
+--------------------------------------------------------------------------------
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+class Product {
+  Product({
+    required this.id,
+    required this.name,
+    required this.price,
+    required this.description,
+  });
+
+  final String id;
+  final String name;
+  final double price;
+  final String description;
+
+  factory Product.fromDoc(DocumentSnapshot<Map<String, dynamic>> doc) {
+    final data = doc.data() ?? {};
+    return Product(
+      id: doc.id,
+      name: data['name'] as String? ?? '',
+      price: (data['price'] as num?)?.toDouble() ?? 0,
+      description: data['description'] as String? ?? '',
+    );
+  }
+}
+
+
+--------------------------------------------------------------------------------
+ФАЙЛ: lib/screens/auth_screen.dart
+--------------------------------------------------------------------------------
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+
+class AuthScreen extends StatefulWidget {
+  const AuthScreen({super.key});
+
+  @override
+  State<AuthScreen> createState() => _AuthScreenState();
+}
+
+class _AuthScreenState extends State<AuthScreen> {
+  final _email = TextEditingController();
+  final _password = TextEditingController();
+  final _passwordAgain = TextEditingController();
+  bool _register = false;
+  bool _busy = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _email.dispose();
+    _password.dispose();
+    _passwordAgain.dispose();
+    super.dispose();
+  }
+
+  String _authMessage(Object e) {
+    if (e is FirebaseAuthException) {
+      switch (e.code) {
+        case 'invalid-email':
+          return 'Некорректный email';
+        case 'user-disabled':
+          return 'Учётная запись отключена';
+        case 'user-not-found':
+        case 'wrong-password':
+        case 'invalid-credential':
+          return 'Неверный email или пароль';
+        case 'email-already-in-use':
+          return 'Этот email уже зарегистрирован';
+        case 'weak-password':
+          return 'Пароль слишком простой';
+        case 'operation-not-allowed':
+          return 'Включите Email/Password в Firebase Console → Authentication';
+        case 'api-key-not-valid.-please-pass-a-valid-api-key.':
+        case 'invalid-api-key':
+          return 'Неверный API key: выполните flutterfire configure (в т.ч. для Web)';
+        default:
+          final msg = e.message?.trim();
+          if (msg != null && msg.isNotEmpty && msg.toLowerCase() != 'error') {
+            return '${e.code}: $msg';
+          }
+          return '${e.code} (проверьте firebase_options для Web и домен localhost в Authentication)';
+      }
+    }
+    return e.toString();
+  }
+
+  Future<void> _submit() async {
+    setState(() {
+      _error = null;
+      _busy = true;
+    });
+    final email = _email.text.trim();
+    final pass = _password.text;
+    if (email.isEmpty || pass.length < 6) {
+      setState(() {
+        _busy = false;
+        _error = 'Введите email и пароль не короче 6 символов';
+      });
+      return;
+    }
+    if (_register && pass != _passwordAgain.text) {
+      setState(() {
+        _busy = false;
+        _error = 'Пароли не совпадают';
+      });
+      return;
+    }
+    try {
+      final auth = FirebaseAuth.instance;
+      if (_register) {
+        await auth.createUserWithEmailAndPassword(email: email, password: pass);
+      } else {
+        await auth.signInWithEmailAndPassword(email: email, password: pass);
+      }
+    } catch (e) {
+      setState(() => _error = _authMessage(e));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 400),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'Кондитерская',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _register ? 'Регистрация' : 'Вход',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: 32),
+                  TextField(
+                    controller: _email,
+                    keyboardType: TextInputType.emailAddress,
+                    autocorrect: false,
+                    decoration: const InputDecoration(
+                      labelText: 'Email',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  TextField(
+                    controller: _password,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Пароль',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  if (_register) ...[
+                    const SizedBox(height: 16),
+                    TextField(
+                      controller: _passwordAgain,
+                      obscureText: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Повтор пароля',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                  ],
+                  if (_error != null) ...[
+                    const SizedBox(height: 16),
+                    Text(
+                      _error!,
+                      style: TextStyle(
+                        color: Theme.of(context).colorScheme.error,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 24),
+                  FilledButton(
+                    onPressed: _busy ? null : _submit,
+                    child: _busy
+                        ? const SizedBox(
+                            height: 22,
+                            width: 22,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : Text(_register ? 'Зарегистрироваться' : 'Войти'),
+                  ),
+                  const SizedBox(height: 12),
+                  TextButton(
+                    onPressed: _busy
+                        ? null
+                        : () {
+                            setState(() {
+                              _register = !_register;
+                              _error = null;
+                            });
+                          },
+                    child: Text(
+                      _register
+                          ? 'Уже есть аккаунт? Войти'
+                          : 'Нет аккаунта? Регистрация',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+
+--------------------------------------------------------------------------------
+ФАЙЛ: lib/screens/cart_tab.dart
+--------------------------------------------------------------------------------
+
+import 'package:flutter/material.dart';
+import 'package:prakt8_shop/models/cart_item.dart';
+import 'package:prakt8_shop/services/shop_repository.dart';
+
+class CartTab extends StatelessWidget {
+  const CartTab({
+    super.key,
+    required this.repository,
+    required this.uid,
+  });
+
+  final ShopRepository repository;
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<CartItem>>(
+      stream: repository.watchCart(uid),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Ошибка корзины:\n${snap.error}',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+        if (!snap.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final items = snap.data!;
+        if (items.isEmpty) {
+          return const Center(
+            child: Text('Корзина пуста. Добавьте товары во вкладке «Каталог».'),
+          );
+        }
+        final total = items.fold<double>(0, (s, e) => s + e.lineTotal);
+        return Column(
+          children: [
+            Expanded(
+              child: ListView.separated(
+                padding: const EdgeInsets.all(16),
+                itemCount: items.length,
+                separatorBuilder: (context, index) => const SizedBox(height: 8),
+                itemBuilder: (context, i) {
+                  final c = items[i];
+                  return Card(
+                    child: ListTile(
+                      title: Text(c.name),
+                      subtitle: Text('${c.price.toStringAsFixed(0)} ₽ за шт.'),
+                      trailing: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          IconButton(
+                            onPressed: () => repository.setQuantity(
+                              uid,
+                              c.productId,
+                              c.quantity - 1,
+                            ),
+                            icon: const Icon(Icons.remove_circle_outline),
+                          ),
+                          Text('${c.quantity}'),
+                          IconButton(
+                            onPressed: () => repository.setQuantity(
+                              uid,
+                              c.productId,
+                              c.quantity + 1,
+                            ),
+                            icon: const Icon(Icons.add_circle_outline),
+                          ),
+                          IconButton(
+                            onPressed: () =>
+                                repository.removeFromCart(uid, c.productId),
+                            icon: const Icon(Icons.delete_outline),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+            Material(
+              elevation: 8,
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        'Итого: ${total.toStringAsFixed(0)} ₽',
+                        style: Theme.of(context).textTheme.titleLarge,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+}
+
+
+--------------------------------------------------------------------------------
+ФАЙЛ: lib/screens/catalog_tab.dart
+--------------------------------------------------------------------------------
+
+import 'package:flutter/material.dart';
+import 'package:prakt8_shop/models/product.dart';
+import 'package:prakt8_shop/services/shop_repository.dart';
+
+class CatalogTab extends StatelessWidget {
+  const CatalogTab({
+    super.key,
+    required this.repository,
+    required this.uid,
+  });
+
+  final ShopRepository repository;
+  final String uid;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<Product>>(
+      stream: repository.watchProducts(),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'Ошибка загрузки каталога:\n${snap.error}',
+                textAlign: TextAlign.center,
+              ),
+            ),
+          );
+        }
+        if (!snap.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final products = snap.data!;
+        if (products.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Text(
+                    'В каталоге кондитерской пока нет позиций (коллекция «products» в Firestore пуста).',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 16),
+                  FilledButton.icon(
+                    onPressed: () async {
+                      try {
+                        await repository.seedDemoProducts();
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            const SnackBar(
+                              content: Text(
+                                'Демо-товары добавлены (нужны правила Firestore на запись в products для авторизованных).',
+                              ),
+                            ),
+                          );
+                        }
+                      } catch (e) {
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(content: Text('Не удалось: $e')),
+                          );
+                        }
+                      }
+                    },
+                    icon: const Icon(Icons.add_box_outlined),
+                    label: const Text('Загрузить демо-ассортимент'),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+        return ListView.separated(
+          padding: const EdgeInsets.all(16),
+          itemCount: products.length,
+          separatorBuilder: (context, index) => const SizedBox(height: 8),
+          itemBuilder: (context, i) {
+            final p = products[i];
+            return Card(
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                p.name,
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: 4),
+                              Text(
+                                p.description,
+                                style: Theme.of(context).textTheme.bodySmall,
+                              ),
+                            ],
+                          ),
+                        ),
+                        const SizedBox(width: 8),
+                        Text(
+                          '${p.price.toStringAsFixed(0)} ₽',
+                          style: Theme.of(context).textTheme.titleMedium,
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: FilledButton.tonalIcon(
+                        onPressed: () async {
+                          try {
+                            await repository.addToCart(uid, p);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('«${p.name}» в корзине'),
+                                ),
+                              );
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text('$e')),
+                              );
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.add_shopping_cart, size: 20),
+                        label: const Text('В корзину'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
+
+--------------------------------------------------------------------------------
+ФАЙЛ: lib/screens/home_shell.dart
+--------------------------------------------------------------------------------
+
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:prakt8_shop/screens/cart_tab.dart';
+import 'package:prakt8_shop/screens/catalog_tab.dart';
+import 'package:prakt8_shop/screens/notes_tab.dart';
+import 'package:prakt8_shop/services/notes_repository.dart';
+import 'package:prakt8_shop/services/shop_repository.dart';
+
+class HomeShell extends StatefulWidget {
+  const HomeShell({super.key, required this.repository});
+
+  final ShopRepository repository;
+
+  @override
+  State<HomeShell> createState() => _HomeShellState();
+}
+
+class _HomeShellState extends State<HomeShell> {
+  int _index = 0;
+  late final NotesRepository _notesRepository = NotesRepository();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await widget.repository.ensureDemoCatalogUpToDate();
+      } catch (e) {
+        debugPrint('ensureDemoCatalogUpToDate: $e');
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              'Не удалось обновить каталог: $e\n'
+              'Проверьте правила Firestore: delete для products и запись в _meta.',
+            ),
+          ),
+        );
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final user = FirebaseAuth.instance.currentUser;
+    final uid = user?.uid;
+    if (uid == null) {
+      return const Scaffold(
+        body: Center(child: Text('Ошибка: пользователь не найден')),
+      );
+    }
+
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Практическая работа №8'),
+        actions: [
+          IconButton(
+            tooltip: 'Выйти',
+            onPressed: () => FirebaseAuth.instance.signOut(),
+            icon: const Icon(Icons.logout),
+          ),
+        ],
+      ),
+      body: IndexedStack(
+        index: _index,
+        children: [
+          CatalogTab(repository: widget.repository, uid: uid),
+          CartTab(repository: widget.repository, uid: uid),
+          NotesTab(repository: _notesRepository),
+        ],
+      ),
+      bottomNavigationBar: NavigationBar(
+        selectedIndex: _index,
+        onDestinationSelected: (i) => setState(() => _index = i),
+        destinations: const [
+          NavigationDestination(
+            icon: Icon(Icons.store_outlined),
+            selectedIcon: Icon(Icons.store),
+            label: 'Каталог',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.shopping_cart_outlined),
+            selectedIcon: Icon(Icons.shopping_cart),
+            label: 'Корзина',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.note_alt_outlined),
+            selectedIcon: Icon(Icons.note_alt),
+            label: 'Заметки',
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+
+--------------------------------------------------------------------------------
+ФАЙЛ: lib/screens/notes_tab.dart
+--------------------------------------------------------------------------------
+
+import 'package:flutter/material.dart';
+import 'package:prakt8_shop/models/note.dart';
+import 'package:prakt8_shop/services/notes_repository.dart';
+
+class NotesTab extends StatefulWidget {
+  const NotesTab({super.key, required this.repository});
+
+  final NotesRepository repository;
+
+  @override
+  State<NotesTab> createState() => _NotesTabState();
+}
+
+class _NotesTabState extends State<NotesTab> {
+  Future<void> _showNoteDialog({Note? existing}) async {
+    final titleCtrl = TextEditingController(text: existing?.title ?? '');
+    final textCtrl = TextEditingController(text: existing?.text ?? '');
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(existing == null ? 'Новая заметка' : 'Редактировать'),
+        content: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextField(
+                controller: titleCtrl,
+                decoration: const InputDecoration(
+                  labelText: 'title (string)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: textCtrl,
+                maxLines: 4,
+                decoration: const InputDecoration(
+                  labelText: 'text (string)',
+                  border: OutlineInputBorder(),
+                ),
+              ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Отмена'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Сохранить'),
+          ),
+        ],
+      ),
+    );
+    final title = titleCtrl.text.trim();
+    final text = textCtrl.text.trim();
+    titleCtrl.dispose();
+    textCtrl.dispose();
+    if (ok != true || !mounted) return;
+    if (title.isEmpty && text.isEmpty) return;
+    try {
+      if (existing == null) {
+        await widget.repository.add(title: title, text: text);
+      } else {
+        await widget.repository.update(
+          id: existing.id,
+          title: title,
+          text: text,
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$e')),
+        );
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      body: StreamBuilder<List<Note>>(
+        stream: widget.repository.watchNotes(),
+        builder: (context, snap) {
+          if (snap.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(24),
+                child: Text(
+                  'Ошибка: ${snap.error}\n'
+                  'Проверьте коллекцию notes и имена полей (title, text, createdAt).',
+                  textAlign: TextAlign.center,
+                ),
+              ),
+            );
+          }
+          if (!snap.hasData) {
+            return const Center(child: CircularProgressIndicator());
+          }
+          final list = snap.data!;
+          if (list.isEmpty) {
+            return Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Text('Нет заметок. Нажмите + чтобы добавить.'),
+                  const SizedBox(height: 8),
+                  Text(
+                    'Поля в Firestore: title, text, createdAt (timestamp)',
+                    style: Theme.of(context).textTheme.bodySmall,
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            );
+          }
+          return ListView.separated(
+            padding: const EdgeInsets.all(16),
+            itemCount: list.length,
+            separatorBuilder: (context, index) => const SizedBox(height: 8),
+            itemBuilder: (context, i) {
+              final n = list[i];
+              final subtitle = n.createdAt != null
+                  ? '${n.text}\n${n.createdAt}'
+                  : n.text;
+              return Card(
+                child: ListTile(
+                  title: Text(
+                    n.title.isEmpty ? '(без заголовка)' : n.title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  subtitle: Text(subtitle),
+                  isThreeLine: n.createdAt != null,
+                  onTap: () => _showNoteDialog(existing: n),
+                  trailing: IconButton(
+                    icon: const Icon(Icons.delete_outline),
+                    tooltip: 'Удалить',
+                    onPressed: () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Удалить заметку?'),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text('Нет'),
+                            ),
+                            FilledButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Да'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (ok == true && context.mounted) {
+                        try {
+                          await widget.repository.delete(n.id);
+                        } catch (e) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text('$e')),
+                            );
+                          }
+                        }
+                      }
+                    },
+                  ),
+                ),
+              );
+            },
+          );
+        },
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _showNoteDialog(),
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+}
+
+
+--------------------------------------------------------------------------------
+ФАЙЛ: lib/services/notes_repository.dart
+--------------------------------------------------------------------------------
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:prakt8_shop/models/note.dart';
+
+class NotesRepository {
+  NotesRepository({FirebaseFirestore? firestore})
+      : _db = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _db;
+
+  CollectionReference<Map<String, dynamic>> get _notes =>
+      _db.collection('notes');
+
+  Stream<List<Note>> watchNotes() {
+    return _notes.snapshots().map((snap) {
+      final list = snap.docs.map(Note.fromDoc).toList();
+      list.sort((a, b) {
+        final aa = a.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        final bb = b.createdAt ?? DateTime.fromMillisecondsSinceEpoch(0);
+        return bb.compareTo(aa);
+      });
+      return list;
+    });
+  }
+
+  Future<void> add({required String title, required String text}) {
+    return _notes.add({
+      'title': title,
+      'text': text,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> update({
+    required String id,
+    required String title,
+    required String text,
+  }) {
+    return _notes.doc(id).update({
+      'title': title,
+      'text': text,
+    });
+  }
+
+  Future<void> delete(String id) => _notes.doc(id).delete();
+}
+
+
+--------------------------------------------------------------------------------
+ФАЙЛ: lib/services/shop_repository.dart
+--------------------------------------------------------------------------------
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:prakt8_shop/models/cart_item.dart';
+import 'package:prakt8_shop/models/product.dart';
+
+class ShopRepository {
+  ShopRepository({FirebaseFirestore? firestore})
+      : _db = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _db;
+
+  static const int kDemoCatalogVersion = 3;
+
+  static const Set<String> _legacyTechProductNames = {
+    'Ноутбук',
+    'Мышь беспроводная',
+    'Клавиатура механическая',
+    'Монитор 27"',
+  };
+
+  CollectionReference<Map<String, dynamic>> get _products =>
+      _db.collection('products');
+
+  CollectionReference<Map<String, dynamic>> _cart(String uid) =>
+      _db.collection('users').doc(uid).collection('cart');
+
+  DocumentReference<Map<String, dynamic>> get _catalogMeta =>
+      _db.collection('_meta').doc('catalog');
+
+  static List<Map<String, dynamic>> _patisserieDemoRows() => [
+        {
+          'name': 'Торт «Наполеон»',
+          'price': 1890,
+          'description': 'Слоёное тесто, заварной крем, на заказ 1 кг',
+        },
+        {
+          'name': 'Эклеры (набор 6 шт.)',
+          'price': 720,
+          'description': 'Заварное тесто, крем патисьер, шоколадная глазурь',
+        },
+        {
+          'name': 'Макаруны (набор 8 шт.)',
+          'price': 890,
+          'description': 'Миндаль, ганаш малина / фисташка / ваниль',
+        },
+        {
+          'name': 'Чизкейк Нью-Йорк',
+          'price': 1650,
+          'description': 'Сливочный сыр, песочная основа, ягодный соус',
+        },
+        {
+          'name': 'Круассаны (3 шт.)',
+          'price': 390,
+          'description': 'Слоёное масло, выпечка на завтрак',
+        },
+        {
+          'name': 'Прага',
+          'price': 780,
+          'description': 'Бисквит, сгущёнка, какао, порция ~200 г',
+        },
+      ];
+
+  Stream<List<Product>> watchProducts() {
+    return _products.snapshots().map((snap) {
+      final list = snap.docs.map(Product.fromDoc).toList()
+        ..sort((a, b) => a.name.compareTo(b.name));
+      return list;
+    });
+  }
+
+  Stream<List<CartItem>> watchCart(String uid) {
+    return _cart(uid).snapshots().map(
+          (snap) => snap.docs.map(CartItem.fromDoc).toList(),
+        );
+  }
+
+  Future<void> addToCart(String uid, Product product) async {
+    final ref = _cart(uid).doc(product.id);
+    final snap = await ref.get();
+    if (snap.exists) {
+      await ref.update({'quantity': FieldValue.increment(1)});
+    } else {
+      await ref.set({
+        'productId': product.id,
+        'name': product.name,
+        'price': product.price,
+        'quantity': 1,
+      });
+    }
+  }
+
+  Future<void> setQuantity(String uid, String productId, int quantity) async {
+    final ref = _cart(uid).doc(productId);
+    if (quantity <= 0) {
+      await ref.delete();
+    } else {
+      await ref.update({'quantity': quantity});
+    }
+  }
+
+  Future<void> removeFromCart(String uid, String productId) {
+    return _cart(uid).doc(productId).delete();
+  }
+
+  Future<bool> _needsCatalogRefresh() async {
+    final snap = await _products.get();
+    if (snap.docs.isEmpty) return true;
+    for (final d in snap.docs) {
+      final name = d.data()['name'] as String? ?? '';
+      if (_legacyTechProductNames.contains(name)) return true;
+    }
+    return false;
+  }
+
+  Future<void> ensureDemoCatalogUpToDate() async {
+    final meta = await _catalogMeta.get();
+    final v = (meta.data()?['version'] as num?)?.toInt() ?? 0;
+    final needsRefresh = await _needsCatalogRefresh();
+    if (!needsRefresh && v >= kDemoCatalogVersion) return;
+
+    final snapshot = await _products.get();
+    final batch = _db.batch();
+    for (final d in snapshot.docs) {
+      batch.delete(d.reference);
+    }
+    for (final data in _patisserieDemoRows()) {
+      batch.set(_products.doc(), data);
+    }
+    batch.set(_catalogMeta, {'version': kDemoCatalogVersion});
+    await batch.commit();
+  }
+
+  Future<void> seedDemoProducts() async {
+    final snap = await _products.limit(1).get();
+    if (snap.docs.isNotEmpty) return;
+
+    final batch = _db.batch();
+    for (final data in _patisserieDemoRows()) {
+      batch.set(_products.doc(), data);
+    }
+    batch.set(_catalogMeta, {'version': kDemoCatalogVersion});
+    await batch.commit();
+  }
+}
+
